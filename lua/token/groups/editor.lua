@@ -35,6 +35,7 @@ local function editor(p)
     StatusLineNC = { fg = p.fg3, bg = p.bg1 },
     StatusLineTerm = { fg = p.fg1, bg = p.bg1 },
     StatusLineTermNC = { fg = p.fg3, bg = p.bg1 },
+    StatusLineRemote = { fg = p.blue, bg = p.bg1 },
     WinBar = { fg = p.fg1, bg = p.bg3 },
     WinBarNC = { fg = p.fg3, bg = p.bg2 },
 
@@ -58,6 +59,8 @@ local function editor(p)
 
     Visual = { bg = p.sel },
     VisualNOS = { bg = p.sel },
+    MCursor = { fg = p.bg3, bg = p.accent2 },
+    MCursorVisual = { link = 'Visual' },
 
     Search = { fg = p.fg0, bg = p.match },
     IncSearch = { fg = p.fg0, bg = p.match_current, bold = true },

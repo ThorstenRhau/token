@@ -42,6 +42,8 @@ local function syntax(p)
     Underlined = { underline = true },
     Bold = { bold = true },
     Italic = { italic = true },
+    BoldItalic = { bold = true, italic = true },
+    Dimmed = { link = 'Comment' },
     Ignore = { fg = p.fg3 },
     Error = { fg = p.red, bold = true },
     Todo = { fg = p.yellow, bold = true },
