@@ -20,8 +20,10 @@ CONTENTS                                                      *token-contents*
 ==============================================================================
 1. INTRODUCTION                                                  *token-intro*
 
-Token is a colorscheme for Neovim 0.12 and later. It has six appearances,
-and each one has a dark and a light variant:
+Token is a colorscheme for Neovim 0.12 and later. On Neovim 0.13 it also
+colors the new highlight groups, such as `Dimmed`, `StatusLineRemote` and
+the multicursor groups. It has six appearances, and each one has a dark and a
+light variant:
 
   Name              Colorscheme ~
   Token Ultra       `token-ultra`

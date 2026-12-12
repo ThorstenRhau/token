@@ -1,9 +1,10 @@
 # token
 
-Token is a Neovim 0.12+ colorscheme, written in Lua, with six appearances: Token
-Ultra, Token Meridian, Token Melange, classic Token, Token Flint, and Token
-Temper. Each has a dark and a light variant. One optional `setup()` call
-configures every appearance.
+Token is a Neovim 0.12+ colorscheme, written in Lua. On Neovim 0.13 it also
+colors the new highlight groups, such as `Dimmed`, `StatusLineRemote` and the
+multicursor groups. Token has six appearances: Token Ultra, Token Meridian,
+Token Melange, classic Token, Token Flint, and Token Temper. Each has a dark and
+a light variant. One optional `setup()` call configures every appearance.
 
 Token also generates themes for Ghostty, fish, delta, tmux and other tools from
 the same palettes, so your terminal and tools match the editor.
