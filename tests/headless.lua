@@ -2,6 +2,13 @@ local root = vim.fn.getcwd()
 vim.opt.runtimepath:append(root)
 package.path = root .. '/scripts/?.lua;' .. package.path
 
+-- The cache tests compile into, clear and delete from stdpath('cache')/token.
+-- `make test` points XDG_CACHE_HOME at a temporary directory and sets
+-- TOKEN_ISOLATED_CACHE.
+if not vim.env.TOKEN_ISOLATED_CACHE then
+  error('run `make test`: the cache tests need its temporary XDG_CACHE_HOME', 0)
+end
+
 local token = require('token')
 
 local function equal(actual, expected, message)
@@ -27,7 +34,7 @@ local function hl(name)
   return vim.api.nvim_get_hl(0, { name = name, link = false })
 end
 
-local function load(background, colorscheme)
+local function load_theme(background, colorscheme)
   vim.o.background = background or 'dark'
   token.load(colorscheme)
 end
@@ -132,9 +139,10 @@ for _, appearance in ipairs(appearances) do
     for index, slot in ipairs(ansi_slots) do
       for _, prefix in ipairs({ 'ansi-color-', 'vterm-color-' }) do
         local face = prefix .. slot
-        local key =
+        local foreground, background =
           body:match('`%(' .. vim.pesc(face) .. '%s+%(%(,class %(:foreground ,([%w%-]+) :background ,([%w%-]+)')
-        equal(key and bound[key], term[index - 1], filename .. ' ' .. face)
+        equal(foreground and bound[foreground], term[index - 1], filename .. ' ' .. face)
+        equal(background and bound[background], term[index - 1], filename .. ' ' .. face .. ' background')
       end
     end
   end
@@ -292,7 +300,7 @@ local pi_colors = {
 
 -- Generated schemas and visible shell roles stay aligned with their supported tools.
 local generated_json = { 'contrib/vscode/package.json' }
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   local obsidian_prefix = appearance.name == 'token' and 'contrib/obsidian/'
     or 'contrib/obsidian/' .. appearance.slug .. '/'
   generated_json[#generated_json + 1] = obsidian_prefix .. 'manifest.json'
@@ -358,7 +366,7 @@ end
 for _, path in ipairs(generated_json) do
   truthy(vim.json.decode(read_text(path)), 'invalid generated JSON: ' .. path)
 end
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, variant in ipairs({ 'dark', 'light' }) do
     for _, path in ipairs({
       'contrib/carapace/' .. appearance.slug .. '-' .. variant .. '.json',
@@ -455,7 +463,7 @@ local function expected_semantic_colors(appearance, palette, variant)
   }
 end
 
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, variant in ipairs({ 'dark', 'light' }) do
     local palette = require(appearance.palette)(variant)
     local expected = expected_semantic_colors(appearance, palette, variant)
@@ -548,7 +556,7 @@ for _, appearance in ipairs(require('token.appearance').all()) do
   end
 end
 
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   local git_config = vim
     .system({ 'git', 'config', '--file', root .. '/contrib/delta/' .. appearance.slug .. '.gitconfig', '--list' }, {
       text = true,
@@ -595,7 +603,7 @@ local carapace_keys = {
   'Value',
 }
 table.sort(carapace_keys)
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, variant in ipairs({ 'dark', 'light' }) do
     local decoded = vim.json.decode(read_text('contrib/carapace/' .. appearance.slug .. '-' .. variant .. '.json'))
     equal(
@@ -764,7 +772,7 @@ local function fish_sections(content)
   return sections
 end
 
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   local fish = fish_sections(read_text('contrib/fish/' .. appearance.slug .. '.theme'))
   local palette_fn = require(appearance.palette)
   for _, variant in ipairs({ 'dark', 'light', 'unknown' }) do
@@ -837,10 +845,10 @@ for _, appearance in ipairs(appearances) do
     truthy(tab:find('query:' .. palette.fg0 .. ':regular', 1, true), 'fzf-tab query regular weight for ' .. label)
     truthy(not tab:find('alt-', 1, true), 'fzf-tab flags exclude stripes for ' .. label)
   end
-  load('dark', appearance.name)
+  load_theme('dark', appearance.name)
   token.setup({ plugins = { fzf = true } })
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     equal(
       hl('FzfLuaFzfAltBg').bg,
       tonumber(palette_fn(background).bg4:sub(2), 16),
@@ -880,17 +888,16 @@ end
 token.setup()
 
 local vscode_package = vim.json.decode(read_text('contrib/vscode/package.json'))
-equal(#vscode_package.contributes.themes, 12, 'VS Code package does not inventory twelve themes')
-equal(vscode_package.contributes.themes[3].label, 'Token Flint Dark', 'VS Code Flint dark label')
-equal(vscode_package.contributes.themes[4].label, 'Token Flint Light', 'VS Code Flint light label')
-equal(vscode_package.contributes.themes[5].label, 'Token Temper Dark', 'VS Code Temper dark label')
-equal(vscode_package.contributes.themes[6].label, 'Token Temper Light', 'VS Code Temper light label')
-equal(vscode_package.contributes.themes[7].label, 'Token Ultra Dark', 'VS Code Ultra dark label')
-equal(vscode_package.contributes.themes[8].label, 'Token Ultra Light', 'VS Code Ultra light label')
-equal(vscode_package.contributes.themes[9].label, 'Token Meridian Dark', 'VS Code Meridian dark label')
-equal(vscode_package.contributes.themes[10].label, 'Token Meridian Light', 'VS Code Meridian light label')
-equal(vscode_package.contributes.themes[11].label, 'Token Melange Dark', 'VS Code Melange dark label')
-equal(vscode_package.contributes.themes[12].label, 'Token Melange Light', 'VS Code Melange light label')
+equal(#vscode_package.contributes.themes, #appearances * 2, 'VS Code package theme inventory')
+for index, appearance in ipairs(appearances) do
+  for offset, variant in ipairs({ 'Dark', 'Light' }) do
+    equal(
+      vscode_package.contributes.themes[(index - 1) * 2 + offset].label,
+      appearance.display_name .. ' ' .. variant,
+      'VS Code label for ' .. appearance.name .. ' ' .. variant
+    )
+  end
+end
 local vscode_flint = vim.json.decode(read_text('contrib/vscode/themes/token-flint-dark-color-theme.json'))
 local flint_rules = {}
 for _, rule in ipairs(vscode_flint.tokenColors) do
@@ -1107,7 +1114,7 @@ end
 
 -- Role-aware exports take their font attributes from the shared profile while
 -- retaining the active appearance's foreground values.
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, variant in ipairs({ 'dark', 'light' }) do
     local label = appearance.name .. ' ' .. variant
     local palette = require(appearance.palette)(variant)
@@ -1335,8 +1342,8 @@ for _, appearance in ipairs(require('token.appearance').all()) do
         equal(key and emacs_colors[key], expected_headings[level], 'Emacs ' .. face .. level .. ' color ' .. label)
       end
     end
-    local emacs_number = assert(emacs:match('font%-lock%-number%-face[^\n]*:foreground ,([%w_]+)'))
-    equal(palette[emacs_number], expected.number, 'Emacs number color ' .. label)
+    local emacs_number = assert(emacs:match('font%-lock%-number%-face[^\n]*:foreground ,([%w%-]+)'))
+    equal(emacs_colors[emacs_number], expected.number, 'Emacs number color ' .. label)
     truthy(emacs:find('font%-lock%-keyword%-face[^\n]*:weight bold'), 'Emacs keyword typography ' .. label)
     truthy(emacs:find('font%-lock%-comment%-face[^\n]*:slant italic'), 'Emacs comment typography ' .. label)
     truthy(emacs:find('markdown%-list%-face[^\n]*:weight bold'), 'Emacs list typography ' .. label)
@@ -1390,15 +1397,19 @@ for _, appearance in ipairs(require('token.appearance').all()) do
     end
 
     local bat = read_text('contrib/bat/' .. appearance.slug .. '-' .. variant .. '.tmTheme')
-    truthy(bat:find('<string>Keyword</string>.-<string>bold</string>'), 'Bat keyword typography ' .. label)
-    truthy(bat:find('<string>Comment</string>.-<string>italic</string>'), 'Bat comment typography ' .. label)
+    -- Read each rule's own settings, so another rule's style cannot satisfy the check.
+    local function bat_font_style(rule)
+      local settings = assert(
+        bat:match('<string>' .. rule .. '</string>.-<key>settings</key>%s*<dict>(.-)</dict>'),
+        'Bat rule missing: ' .. rule
+      )
+      return settings:match('<key>fontStyle</key>%s*<string>(.-)</string>')
+    end
+    equal(bat_font_style('Keyword'), 'bold', 'Bat keyword typography ' .. label)
+    equal(bat_font_style('Comment'), 'italic', 'Bat comment typography ' .. label)
     local bat_preprocessor = bat:find('<string>Preprocessor</string>', 1, true) and 'Preprocessor' or 'PreProc'
-    truthy(
-      bat:find('<string>' .. bat_preprocessor .. '</string>.-<string>bold</string>'),
-      'Bat preprocessor typography ' .. label
-    )
-    local bat_markup_code = assert(bat:match('<string>Markup code</string>.-<key>settings</key>%s*<dict>(.-)</dict>'))
-    truthy(bat_markup_code:find('<key>fontStyle</key>%s*<string></string>'), 'Bat markup code typography ' .. label)
+    equal(bat_font_style(bat_preprocessor), 'bold', 'Bat preprocessor typography ' .. label)
+    equal(bat_font_style('Markup code'), '', 'Bat markup code typography ' .. label)
   end
 end
 
@@ -1416,7 +1427,7 @@ equal(gen_lib.base64('fooba'), 'Zm9vYmE=', 'base64 of five bytes')
 equal(gen_lib.base64('foobar'), 'Zm9vYmFy', 'base64 of six bytes')
 
 local ansi_colors = require('token.terminal').colors
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   local palette_fn = require(appearance.palette)
   for _, variant in ipairs({ 'dark', 'light' }) do
     local palette = palette_fn(variant)
@@ -1556,15 +1567,6 @@ for _, appearance in ipairs(appearances) do
     truthy(inactive > 1.3, label .. ' keeps inactive borders visible')
   end
 end
-
-local palette_loaders = {
-  token = 'token.palette',
-  ['token-flint'] = 'token.palettes.flint',
-  ['token-temper'] = 'token.palettes.temper',
-  ['token-ultra'] = 'token.palettes.ultra',
-  ['token-meridian'] = 'token.palettes.meridian',
-  ['token-melange'] = 'token.palettes.melange',
-}
 
 local palette_anchors = {
   token = {
@@ -1729,17 +1731,19 @@ local palette_anchors = {
 }
 
 for _, background in ipairs({ 'dark', 'light' }) do
-  local classic = require(palette_loaders.token)(background)
-  local meridian = require(palette_loaders['token-meridian'])(background)
-  local ultra = require(palette_loaders['token-ultra'])(background)
+  local classic = require('token.palette')(background)
+  local meridian = require('token.palettes.meridian')(background)
+  local ultra = require('token.palettes.ultra')(background)
 
-  for name, loader in pairs(palette_loaders) do
-    local palette = require(loader)(background)
+  for _, appearance in ipairs(appearances) do
+    local name = appearance.name
+    local palette = require(appearance.palette)(background)
     equal(sorted_keys(palette), sorted_keys(classic), name .. ' palette keys for ' .. background)
     equal(vim.tbl_count(palette), 55, name .. ' palette key count for ' .. background)
     for key, color in pairs(palette) do
       truthy(color:match('^#%x%x%x%x%x%x$'), 'invalid ' .. name .. ' color ' .. key .. ' for ' .. background)
     end
+    truthy(palette_anchors[name], name .. ' has no palette anchors')
     for key, color in pairs(palette_anchors[name][background]) do
       equal(palette[key], color, name .. ' anchor ' .. key .. ' for ' .. background)
     end
@@ -1814,7 +1818,7 @@ end
 
 -- Every colorscheme entry point selects its appearance while background selects the variant.
 token.setup()
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   local colorscheme = appearance.name
   for _, background in ipairs({ 'dark', 'light' }) do
     vim.o.background = background
@@ -1847,9 +1851,9 @@ local markview_links = {
   { 'MarkviewComment', 'Comment' },
 }
 token.setup({ plugins = { markview = true } })
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     for _, group in ipairs(markview_links) do
       equal(
         vim.api.nvim_get_hl(0, { name = group[1], link = true }).link,
@@ -1872,9 +1876,9 @@ end
 
 -- Inline code in both markdown plugins uses the same foreground as treesitter raw text.
 token.setup({ plugins = { markview = true, render_markdown = true } })
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     for _, group in ipairs({ 'MarkviewInlineCode', 'RenderMarkdownCodeInline' }) do
       equal(
         hl(group).fg,
@@ -1887,9 +1891,9 @@ end
 
 -- Snacks picker chrome shares the body background while the preview keeps the float surface.
 token.setup({ plugins = { snacks = true, render_markdown = true } })
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     for _, pair in ipairs({
       { 'SnacksPickerBorder', 'SnacksPickerList' },
       { 'SnacksPickerTitle', 'SnacksPickerInput' },
@@ -1913,9 +1917,9 @@ local mini_statuscolumn_links = {
   { 'MiniStatuscolumnSepCursor', 'CursorLineNr' },
 }
 token.setup({ plugins = { mini = true } })
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     for _, group in ipairs(mini_statuscolumn_links) do
       equal(
         vim.api.nvim_get_hl(0, { name = group[1], link = true }).link,
@@ -1984,10 +1988,9 @@ for name in pairs(require('token.groups.lsp')({})) do
   end
 end
 equal(sorted_keys(lsp_definitions), sorted_keys(typography_definitions), 'LSP definition token types')
-token.setup()
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     local palette = require(appearance.palette)(background)
     local expected = expected_semantic_colors(appearance, palette, background)
     for _, runtime_role in ipairs(runtime_roles) do
@@ -2022,9 +2025,9 @@ token.setup({
     types = { italic = true },
   },
 })
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     equal(
       hl('@comment').italic,
       nil,
@@ -2064,42 +2067,29 @@ local style_reach = {
   strings = { undercurl = true },
 }
 token.setup({ styles = style_reach })
-for _, background in ipairs({ 'dark', 'light' }) do
-  load(background, 'token-flint')
-  truthy(hl('@function').underline, 'user style did not add Flint function underline ' .. background)
-  truthy(hl('@lsp.type.function').underline, 'user style did not reach Flint LSP function references ' .. background)
-  for _, token_type in ipairs({ 'function', 'method' }) do
-    for _, modifier in ipairs({ 'declaration', 'definition' }) do
-      local name = '@lsp.typemod.' .. token_type .. '.' .. modifier
-      truthy(hl(name).underline, 'user style did not reach Flint LSP function role ' .. name .. ' ' .. background)
-    end
-  end
-  for _, token_type in ipairs({ 'type', 'class', 'enum', 'interface', 'struct', 'typeParameter' }) do
-    for _, modifier in ipairs({ 'declaration', 'definition' }) do
-      local name = '@lsp.typemod.' .. token_type .. '.' .. modifier
-      truthy(hl(name).underline, 'user style did not reach Flint LSP type role ' .. name .. ' ' .. background)
-    end
-  end
-end
-for _, background in ipairs({ 'dark', 'light' }) do
-  load(background, 'token-temper')
-  truthy(hl('@function').underline, 'user style did not add Temper function underline ' .. background)
-  truthy(hl('@lsp.type.function').underline, 'user style did not reach Temper LSP function references ' .. background)
-  for _, token_type in ipairs({ 'function', 'method', 'type', 'class', 'enum', 'interface', 'struct', 'typeParameter' }) do
-    for _, modifier in ipairs({ 'declaration', 'definition' }) do
-      local name = '@lsp.typemod.' .. token_type .. '.' .. modifier
-      truthy(hl(name).underline, 'user style did not reach Temper LSP definition role ' .. name .. ' ' .. background)
-    end
-  end
-end
-for _, background in ipairs({ 'dark', 'light' }) do
-  load(background, 'token-ultra')
-  truthy(hl('@function').underline, 'user style did not add Ultra function underline ' .. background)
-  truthy(hl('@lsp.type.function').underline, 'user style did not reach Ultra LSP function references ' .. background)
-  for _, token_type in ipairs({ 'function', 'method', 'type', 'class', 'enum', 'interface', 'struct', 'typeParameter' }) do
-    for _, modifier in ipairs({ 'declaration', 'definition' }) do
-      local name = '@lsp.typemod.' .. token_type .. '.' .. modifier
-      truthy(hl(name).underline, 'user style did not reach Ultra LSP definition role ' .. name .. ' ' .. background)
+for _, appearance in ipairs(appearances) do
+  -- Only appearances with a role profile style every LSP definition group.
+  if appearance.roles then
+    for _, background in ipairs({ 'dark', 'light' }) do
+      load_theme(background, appearance.name)
+      local label = appearance.name .. ' ' .. background
+      truthy(hl('@function').underline, 'user style did not add function underline for ' .. label)
+      truthy(hl('@lsp.type.function').underline, 'user style did not reach LSP function references for ' .. label)
+      for _, token_type in ipairs({
+        'function',
+        'method',
+        'type',
+        'class',
+        'enum',
+        'interface',
+        'struct',
+        'typeParameter',
+      }) do
+        for _, modifier in ipairs({ 'declaration', 'definition' }) do
+          local name = '@lsp.typemod.' .. token_type .. '.' .. modifier
+          truthy(hl(name).underline, 'user style did not reach LSP definition role ' .. name .. ' for ' .. label)
+        end
+      end
     end
   end
 end
@@ -2115,7 +2105,7 @@ token.setup({
     groups.Comment = { fg = '#445566', bold = false, italic = true, underline = false }
   end,
 })
-load('dark', 'token')
+load_theme('dark', 'token')
 equal(vim.api.nvim_get_hl(0, { name = '@function.call', link = true }).link, 'Function', 'call alias lost its link')
 equal(vim.api.nvim_get_hl(0, { name = '@comment', link = true }).link, 'Comment', 'comment alias lost its link')
 equal(hl('@function.call').fg, tonumber('112233', 16), 'call alias ignored target override')
@@ -2137,7 +2127,7 @@ token.setup({
     groups.TokenAppearanceCallback = { bold = true }
   end,
 })
-load('dark', 'token-flint')
+load_theme('dark', 'token-flint')
 equal(callback_colorscheme, 'colors:token-flint,highlights:token-flint', 'callback colorscheme arguments')
 equal(hl('@function').fg, tonumber('112233', 16), 'user highlight did not replace Flint profile')
 equal(hl('@function').bold, nil, 'user highlight did not completely replace Flint profile')
@@ -2155,7 +2145,7 @@ token.setup({
     groups.TokenAppearanceCallback = { fg = colors.accent2 }
   end,
 })
-load('dark', 'token-temper')
+load_theme('dark', 'token-temper')
 equal(callback_colorscheme, 'colors:token-temper,highlights:token-temper', 'Temper callback colorscheme arguments')
 equal(hl('@function.call').fg, tonumber('445566', 16), 'user color did not override Temper profile')
 equal(hl('@function').fg, tonumber('112233', 16), 'user highlight did not replace Temper profile')
@@ -2174,7 +2164,7 @@ token.setup({
     groups.TokenAppearanceCallback = { fg = colors.orange }
   end,
 })
-load('dark', 'token-ultra')
+load_theme('dark', 'token-ultra')
 equal(callback_colorscheme, 'colors:token-ultra,highlights:token-ultra', 'Ultra callback colorscheme arguments')
 equal(hl('@function.call').fg, tonumber('445566', 16), 'user color did not override Ultra definition role')
 equal(hl('@string').fg, tonumber('337766', 16), 'on_colors did not update Ultra literal role')
@@ -2184,7 +2174,7 @@ equal(hl('TokenAppearanceCallback').fg, tonumber('337766', 16), 'Ultra callback 
 
 -- Defaults are core-only.
 token.setup()
-load()
+load_theme()
 equal(loaded('gitsigns'), false, 'gitsigns loaded by default')
 equal(loaded('snacks'), false, 'snacks loaded by default')
 equal(loaded('telescope'), false, 'telescope loaded by default')
@@ -2237,7 +2227,7 @@ for _, styled in ipairs({ false, true }) do
   token.setup(styled and { styles = style_reach } or {})
   for _, appearance in ipairs(appearances) do
     for _, background in ipairs({ 'dark', 'light' }) do
-      load(background, appearance.name)
+      load_theme(background, appearance.name)
       local _, groups = require('token.theme').build(background, appearance.name)
       for name, target in pairs(provider_links) do
         local label = name .. ' in ' .. appearance.name .. ' ' .. background
@@ -2297,7 +2287,7 @@ for _, mode in ipairs({ 'target', 'alias', 'callback', 'gated', 'gated-target' }
   })
   for _, appearance in ipairs(appearances) do
     for _, background in ipairs({ 'dark', 'light' }) do
-      load(background, appearance.name)
+      load_theme(background, appearance.name)
       for name in pairs(provider_links) do
         local expected = mode == 'target' and { fg = tonumber('123456', 16), italic = true }
           or mode == 'alias' and { fg = tonumber('654321', 16), bold = true }
@@ -2317,7 +2307,7 @@ for _, mode in ipairs({ 'target', 'alias', 'callback', 'gated', 'gated-target' }
   end
 end
 token.setup({})
-load()
+load_theme()
 
 -- Sidekick preserves upstream semantic links across every appearance and variant.
 local sidekick_links = {
@@ -2344,7 +2334,7 @@ for _, plugins in ipairs({ { sidekick = true }, { all = true } }) do
   token.setup({ plugins = plugins })
   for _, appearance in ipairs(appearances) do
     for _, background in ipairs({ 'dark', 'light' }) do
-      load(background, appearance.name)
+      load_theme(background, appearance.name)
       truthy(loaded('sidekick'), 'Sidekick selection missing')
       for name, target in pairs(sidekick_links) do
         local label = name .. ' in ' .. appearance.name .. ' ' .. background
@@ -2357,9 +2347,9 @@ for _, plugins in ipairs({ { sidekick = true }, { all = true } }) do
 end
 for _, plugins in ipairs({ { all = true, sidekick = false }, { sidekick = false } }) do
   token.setup({ plugins = { sidekick = true } })
-  load()
+  load_theme()
   token.setup({ plugins = plugins })
-  load()
+  load_theme()
   equal(loaded('sidekick'), false, 'disabled Sidekick module retained after reload')
   for name in pairs(sidekick_links) do
     equal(hl(name), {}, name .. ' retained after disabling Sidekick')
@@ -2368,7 +2358,7 @@ end
 token.setup({ plugins = { sidekick = true }, transparent = true })
 for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     equal(hl('SidekickChat'), hl('NormalFloat'), 'transparent SidekickChat follows NormalFloat')
     equal(hl('SidekickChat').bg, nil, 'transparent SidekickChat retains a background')
   end
@@ -2377,7 +2367,7 @@ token.setup({
   plugins = { sidekick = true },
   highlights = { all = { SidekickDiffAdd = { fg = '#112233', bold = true } } },
 })
-load()
+load_theme()
 equal(hl('SidekickDiffAdd').fg, tonumber('112233', 16), 'user Sidekick foreground override lost')
 equal(hl('SidekickDiffAdd').bold, true, 'user Sidekick bold override lost')
 equal(hl('SidekickDiffAdd').bg, nil, 'user Sidekick override retained diff background')
@@ -2389,15 +2379,15 @@ equal(
 
 -- Individual selection, all, explicit exclusion, and shrinking reloads.
 token.setup({ plugins = { telescope = true } })
-load()
+load_theme()
 truthy(loaded('telescope'), 'telescope opt-in missing')
 equal(loaded('gitsigns'), false, 'unselected gitsigns integration loaded')
 token.setup({ plugins = { all = true, telescope = false } })
-load()
+load_theme()
 truthy(loaded('blink'), 'plugins.all did not load blink')
 equal(loaded('telescope'), false, 'explicit exclusion lost')
 token.setup({ plugins = { gitsigns = false, snacks = false } })
-load()
+load_theme()
 equal(loaded('blink'), false, 'larger-to-smaller reload retained blink')
 equal(loaded('gitsigns'), false, 'explicit default exclusion lost')
 
@@ -2418,7 +2408,7 @@ fails('setup options must be a table', function()
 end)
 fails('#RRGGBB', function()
   token.setup({ colors = { dark = { fg0 = 'red' } } })
-  load()
+  load_theme()
 end)
 fails('palette color 1 must be a #RRGGBB value', function()
   token.setup({ colors = { all = { [1] = '#abcdef' } } })
@@ -2438,7 +2428,7 @@ token.setup({
     groups.TokenCallback = { fg = colors.accent, italic = true }
   end,
 })
-load('dark')
+load_theme('dark')
 equal(order, { 'colors:dark:#222222', 'highlights:dark:#666666' }, 'callback order')
 equal(hl('TokenTest').bold, nil, 'variant highlight did not completely replace all highlight')
 equal(hl('TokenCallback').fg, tonumber('666666', 16), 'callback highlight color')
@@ -2472,7 +2462,7 @@ styles.booleans = { italic = false, bold = true, underline = true }
 styles.variables = { italic = true, underline = true }
 styles.properties = { italic = false, bold = true, underline = true }
 token.setup({ styles = styles })
-load()
+load_theme()
 for _, name in ipairs({
   'Boolean',
   'Comment',
@@ -2522,28 +2512,19 @@ token.setup({
   },
   plugins = { markview = true },
 })
-load('dark', 'token-flint')
-local gated = hl('TokenGated')
-for _, attribute in ipairs({ 'bold', 'italic', 'underline', 'undercurl', 'strikethrough' }) do
-  equal(gated[attribute], nil, 'attribute gate failed for ' .. attribute)
+for _, appearance in ipairs(appearances) do
+  load_theme('dark', appearance.name)
+  local label = ' for ' .. appearance.name
+  local gated = hl('TokenGated')
+  for _, attribute in ipairs({ 'bold', 'italic', 'underline', 'undercurl', 'strikethrough' }) do
+    equal(gated[attribute], nil, 'attribute gate failed for ' .. attribute .. label)
+  end
+  equal(hl('@keyword').bold, nil, 'bold gate did not suppress control bold' .. label)
+  equal(hl('@comment').italic, nil, 'italic gate did not suppress comment italic' .. label)
+  equal(hl('@markup.link').underline, nil, 'underline gate did not remove link underline' .. label)
+  equal(hl('@lsp.mod.deprecated').strikethrough, nil, 'strikethrough gate did not remove deprecation' .. label)
+  equal(hl('DiagnosticUnderlineError').undercurl, nil, 'undercurl gate did not remove diagnostic' .. label)
 end
-equal(hl('@keyword').bold, nil, 'bold gate did not suppress Flint control bold')
-equal(hl('@comment').italic, nil, 'italic gate did not suppress Flint comment italic')
-equal(hl('@markup.link').underline, nil, 'underline gate did not remove Flint link underline')
-equal(hl('@lsp.mod.deprecated').strikethrough, nil, 'strikethrough gate did not remove Flint deprecation')
-equal(hl('DiagnosticUnderlineError').undercurl, nil, 'undercurl gate did not remove Flint diagnostic')
-load('dark', 'token-temper')
-equal(hl('@keyword').bold, nil, 'bold gate did not suppress Temper control bold')
-equal(hl('@comment').italic, nil, 'italic gate did not suppress Temper comment italic')
-equal(hl('@markup.link').underline, nil, 'underline gate did not remove Temper link underline')
-equal(hl('@lsp.mod.deprecated').strikethrough, nil, 'strikethrough gate did not remove Temper deprecation')
-equal(hl('DiagnosticUnderlineError').undercurl, nil, 'undercurl gate did not remove Temper diagnostic')
-load('dark', 'token-ultra')
-equal(hl('@keyword').bold, nil, 'bold gate did not suppress Ultra control bold')
-equal(hl('@comment').italic, nil, 'italic gate did not suppress Ultra comment italic')
-equal(hl('@markup.link').underline, nil, 'underline gate did not remove Ultra link underline')
-equal(hl('@lsp.mod.deprecated').strikethrough, nil, 'strikethrough gate did not remove Ultra deprecation')
-equal(hl('DiagnosticUnderlineError').undercurl, nil, 'undercurl gate did not remove Ultra diagnostic')
 equal(hl('TokenGatedLink').bold, nil, 'attribute gate did not resolve a user link')
 equal(hl('TokenCtermGated').cterm, nil, 'attribute gate did not disable a cterm attribute')
 equal(
@@ -2565,7 +2546,7 @@ equal(
 
 -- Dimming and transparency cover core/plugin inactive surfaces but preserve semantic backgrounds.
 token.setup({ transparent = true, dim_inactive = true, plugins = { trouble = true } })
-load()
+load_theme()
 equal(hl('Normal').bg, nil, 'Normal is not transparent')
 equal(hl('NormalNC').bg, nil, 'NormalNC is not transparent')
 equal(
@@ -2576,34 +2557,25 @@ equal(
 equal(hl('TroubleNormalNC').bg, nil, 'plugin NormalNC is not transparent')
 truthy(hl('Visual').bg, 'Visual semantic background was cleared')
 truthy(hl('DiffAdd').bg, 'Diff semantic background was cleared')
-local lualine = require('lualine.themes.token')
-equal(lualine.normal.b.bg, 'NONE', 'Lualine base is not transparent')
-equal(lualine.inactive.a.bg, 'NONE', 'Lualine inactive section is not transparent')
-equal(lualine.inactive.a.fg, require('token.theme').palette('dark').fg3, 'Lualine inactive text is not muted')
-local flint_lualine = require('lualine.themes.token-flint')
-equal(flint_lualine.normal.b.bg, 'NONE', 'Flint Lualine base is not transparent')
-equal(
-  flint_lualine.inactive.a.fg,
-  require('token.theme').palette('dark', 'token-flint').fg3,
-  'Flint Lualine inactive text is not muted'
-)
-local temper_lualine = require('lualine.themes.token-temper')
-equal(temper_lualine.normal.b.bg, 'NONE', 'Temper Lualine base is not transparent')
-equal(
-  temper_lualine.inactive.a.fg,
-  require('token.theme').palette('dark', 'token-temper').fg3,
-  'Temper Lualine inactive text is not muted'
-)
+for _, appearance in ipairs(appearances) do
+  local theme = require('lualine.themes.' .. appearance.name)
+  local label = appearance.display_name .. ' Lualine'
+  equal(theme.normal.b.bg, 'NONE', label .. ' base is not transparent')
+  equal(theme.inactive.a.bg, 'NONE', label .. ' inactive section is not transparent')
+  equal(
+    theme.inactive.a.fg,
+    require('token.theme').palette('dark', appearance.name).fg3,
+    label .. ' inactive text is not muted'
+  )
+end
 local ultra_lualine = require('lualine.themes.token-ultra')
 local ultra_palette = require('token.theme').palette('dark', 'token-ultra')
-equal(ultra_lualine.normal.b.bg, 'NONE', 'Ultra Lualine base is not transparent')
 equal(ultra_lualine.normal.a.bg, ultra_palette.fg2, 'Ultra Lualine normal mode color')
 equal(ultra_lualine.insert.a.bg, ultra_palette.green, 'Ultra Lualine insert mode color')
 equal(ultra_lualine.visual.a.bg, ultra_palette.blue, 'Ultra Lualine visual mode color')
 equal(ultra_lualine.replace.a.bg, ultra_palette.red, 'Ultra Lualine replace mode color')
 equal(ultra_lualine.command.a.bg, ultra_palette.yellow, 'Ultra Lualine command mode color')
 equal(ultra_lualine.terminal.a.bg, ultra_palette.cyan, 'Ultra Lualine terminal mode color')
-equal(ultra_lualine.inactive.a.fg, ultra_palette.fg3, 'Ultra Lualine inactive text is not muted')
 
 local ultra_terminal = require('token.terminal').colors(ultra_palette, true, 'token-ultra')
 equal(ultra_terminal, {
@@ -2630,7 +2602,7 @@ equal(
   'two-argument terminal compatibility changed'
 )
 
-load('light', 'token-ultra')
+load_theme('light', 'token-ultra')
 local ultra_light_lualine = require('lualine.themes.token-ultra')
 local ultra_light_palette = require('token.theme').palette('light', 'token-ultra')
 equal(ultra_light_lualine.normal.a.bg, ultra_light_palette.fg2, 'Ultra light Lualine normal mode color')
@@ -2659,7 +2631,7 @@ equal(require('token.terminal').colors(ultra_light_palette, false, 'token-ultra'
   [15] = ultra_light_palette.bg3,
 }, 'Ultra ANSI light roles')
 
-load('dark', 'token-meridian')
+load_theme('dark', 'token-meridian')
 local meridian_lualine = require('lualine.themes.token-meridian')
 local meridian_palette = require('token.theme').palette('dark', 'token-meridian')
 equal(meridian_lualine.normal.a.bg, meridian_palette.fg2, 'Meridian Lualine normal mode color')
@@ -2688,7 +2660,7 @@ equal(require('token.terminal').colors(meridian_palette, true, 'token-meridian')
   [15] = '#c9c0b1',
 }, 'Meridian ANSI dark roles')
 
-load('light', 'token-meridian')
+load_theme('light', 'token-meridian')
 local meridian_light_palette = require('token.theme').palette('light', 'token-meridian')
 equal(require('lualine.themes.token-meridian').normal.a.bg, meridian_light_palette.fg2, 'Meridian light Lualine mode')
 equal(require('token.terminal').colors(meridian_light_palette, false, 'token-meridian'), {
@@ -2712,7 +2684,7 @@ equal(require('token.terminal').colors(meridian_light_palette, false, 'token-mer
 
 -- Melange modes follow Melange's Lualine theme, and bright red takes its coral.
 for _, background in ipairs({ 'dark', 'light' }) do
-  load(background, 'token-melange')
+  load_theme(background, 'token-melange')
   local melange_lualine = require('lualine.themes.token-melange')
   local melange_palette = require('token.theme').palette(background, 'token-melange')
   local label = 'Melange ' .. background
@@ -2736,17 +2708,18 @@ token.setup({
     end
   end,
 })
-load('dark', 'token-meridian')
+load_theme('dark', 'token-meridian')
 equal(vim.g.terminal_color_4, '#123456', 'Meridian ANSI colors ignored on_colors override')
 
 token.setup({ attributes = { bold = false } })
-load('dark', 'token-flint')
-equal(require('lualine.themes.token').normal.a.gui, nil, 'classic Lualine ignored bold gate')
-equal(require('lualine.themes.token-flint').normal.a.gui, nil, 'Flint Lualine ignored bold gate')
-equal(require('lualine.themes.token-temper').normal.a.gui, nil, 'Temper Lualine ignored bold gate')
-equal(require('lualine.themes.token-ultra').normal.a.gui, nil, 'Ultra Lualine ignored bold gate')
-equal(require('lualine.themes.token-meridian').normal.a.gui, nil, 'Meridian Lualine ignored bold gate')
-equal(require('lualine.themes.token-melange').normal.a.gui, nil, 'Melange Lualine ignored bold gate')
+load_theme('dark', 'token-flint')
+for _, appearance in ipairs(appearances) do
+  equal(
+    require('lualine.themes.' .. appearance.name).normal.a.gui,
+    nil,
+    appearance.display_name .. ' Lualine ignored bold gate'
+  )
+end
 
 -- Invalid callback output is rejected.
 token.setup({
@@ -2755,12 +2728,12 @@ token.setup({
   end,
 })
 fails('highlight callbacks', function()
-  load()
+  load_theme()
 end)
 
 -- Cache configuration keys must not make compilation a requirement for dynamic loading.
 token.setup({ on_colors = pairs })
-load()
+load_theme()
 equal(vim.g.colors_name, 'token', 'non-dumpable callback blocked dynamic loading')
 
 -- Dynamic and compiled variants, keyed misses, terminal opt-out, and corrupt fallback.
@@ -2788,47 +2761,15 @@ token.setup({
 local compile = require('token.compile')
 compile.compile()
 local dark_path = compile.path('dark')
-local light_path = compile.path('light')
-local flint_dark_path = compile.path('dark', 'token-flint')
-local flint_light_path = compile.path('light', 'token-flint')
-local temper_dark_path = compile.path('dark', 'token-temper')
-local temper_light_path = compile.path('light', 'token-temper')
-local ultra_dark_path = compile.path('dark', 'token-ultra')
-local ultra_light_path = compile.path('light', 'token-ultra')
-local meridian_dark_path = compile.path('dark', 'token-meridian')
-local meridian_light_path = compile.path('light', 'token-meridian')
-local melange_dark_path = compile.path('dark', 'token-melange')
-local melange_light_path = compile.path('light', 'token-melange')
-truthy(vim.uv.fs_stat(dark_path), 'dark cache missing')
-truthy(vim.uv.fs_stat(light_path), 'light cache missing')
-truthy(vim.uv.fs_stat(flint_dark_path), 'Flint dark cache missing')
-truthy(vim.uv.fs_stat(flint_light_path), 'Flint light cache missing')
-truthy(vim.uv.fs_stat(temper_dark_path), 'Temper dark cache missing')
-truthy(vim.uv.fs_stat(temper_light_path), 'Temper light cache missing')
-truthy(vim.uv.fs_stat(ultra_dark_path), 'Ultra dark cache missing')
-truthy(vim.uv.fs_stat(ultra_light_path), 'Ultra light cache missing')
-truthy(vim.uv.fs_stat(meridian_dark_path), 'Meridian dark cache missing')
-truthy(vim.uv.fs_stat(meridian_light_path), 'Meridian light cache missing')
-truthy(vim.uv.fs_stat(melange_dark_path), 'Melange dark cache missing')
-truthy(vim.uv.fs_stat(melange_light_path), 'Melange light cache missing')
-equal(
-  vim.tbl_count({
-    [dark_path] = true,
-    [light_path] = true,
-    [flint_dark_path] = true,
-    [flint_light_path] = true,
-    [temper_dark_path] = true,
-    [temper_light_path] = true,
-    [ultra_dark_path] = true,
-    [ultra_light_path] = true,
-    [meridian_dark_path] = true,
-    [meridian_light_path] = true,
-    [melange_dark_path] = true,
-    [melange_light_path] = true,
-  }),
-  12,
-  'cache paths collide'
-)
+local cache_paths = {}
+for _, appearance in ipairs(appearances) do
+  for _, background in ipairs({ 'dark', 'light' }) do
+    local path = compile.path(background, appearance.name)
+    truthy(vim.uv.fs_stat(path), appearance.name .. ' ' .. background .. ' cache missing')
+    truthy(not vim.list_contains(cache_paths, path), 'cache paths collide: ' .. path)
+    cache_paths[#cache_paths + 1] = path
+  end
+end
 local cache_dir = vim.fn.stdpath('cache') .. '/token'
 local legacy_hashed_cache = cache_dir .. '/dark-' .. string.rep('0', 16) .. '.lua'
 local unrelated_cache_file = cache_dir .. '/notes.lua'
@@ -2838,86 +2779,76 @@ compile.compile()
 equal(vim.uv.fs_stat(legacy_hashed_cache), nil, 'compile kept a legacy configuration-hashed cache')
 truthy(vim.uv.fs_stat(unrelated_cache_file), 'compile removed a file it did not write')
 assert(os.remove(unrelated_cache_file))
-equal(#vim.fn.glob(cache_dir .. '/*.lua', false, true), 12, 'compile left extra caches')
+equal(#vim.fn.glob(cache_dir .. '/*.lua', false, true), #cache_paths, 'compile left extra caches')
 fail_flint_compile = true
 local compile_ok, compile_error = pcall(compile.compile)
 equal(compile_ok, false, 'injected Flint compilation unexpectedly succeeded')
 truthy(tostring(compile_error):match('injected Flint compile failure'), 'unexpected Flint compilation failure')
-for _, path in ipairs({
-  dark_path,
-  light_path,
-  flint_dark_path,
-  flint_light_path,
-  temper_dark_path,
-  temper_light_path,
-  ultra_dark_path,
-  ultra_light_path,
-  meridian_dark_path,
-  meridian_light_path,
-  melange_dark_path,
-  melange_light_path,
-}) do
+for _, path in ipairs(cache_paths) do
   truthy(vim.uv.fs_stat(path), 'failed Flint rebuild removed existing cache: ' .. path)
 end
 equal(#vim.fn.glob(vim.fn.stdpath('cache') .. '/token/*.tmp', false, true), 0, 'failed rebuild left cache temporaries')
 fail_flint_compile = false
 vim.g.terminal_color_0 = 'sentinel'
-load('dark')
+load_theme('dark')
 equal(vim.g.colors_name, 'token', 'compiled classic colors_name')
 equal(vim.g.terminal_color_0, 'sentinel', 'compiled terminal opt-out failed')
 truthy(hl('TokenCompiled').bold, 'compiled dark callback missing')
 equal(hl('TokenCompiled').italic, nil, 'classic cache used Flint callback result')
 truthy(hl('TokenCterm').cterm.bold, 'compiled cterm highlight missing')
-load('light')
+load_theme('light')
 equal(hl('TokenCompiled').bold, nil, 'compiled light callback result incorrect')
-equal(loaded('gitsigns'), false, 'compiled output loaded disabled integration')
-load('dark', 'token-flint')
+for name in pairs(require('token.groups.plugins.gitsigns')(require('token.theme').palette('light'))) do
+  equal(hl(name), {}, 'compiled output defined a disabled integration: ' .. name)
+end
+load_theme('dark', 'token-flint')
 equal(vim.g.colors_name, 'token-flint', 'compiled Flint colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').italic, 'compiled Flint callback result incorrect')
-load('light', 'token-flint')
+load_theme('light', 'token-flint')
 equal(vim.g.colors_name, 'token-flint', 'compiled Flint light colors_name')
 truthy(hl('TokenCompiled').italic and not hl('TokenCompiled').bold, 'compiled Flint light callback result incorrect')
-load('dark', 'token-temper')
+load_theme('dark', 'token-temper')
 equal(vim.g.colors_name, 'token-temper', 'compiled Temper colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').underline, 'compiled Temper callback result incorrect')
 equal(hl('TokenCompiled').italic, nil, 'Temper cache used Flint callback result')
-load('light', 'token-temper')
+load_theme('light', 'token-temper')
 equal(vim.g.colors_name, 'token-temper', 'compiled Temper light colors_name')
 truthy(
   hl('TokenCompiled').underline and not hl('TokenCompiled').bold,
   'compiled Temper light callback result incorrect'
 )
-load('dark', 'token-ultra')
+load_theme('dark', 'token-ultra')
 equal(vim.g.colors_name, 'token-ultra', 'compiled Ultra colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').undercurl, 'compiled Ultra callback result incorrect')
 equal(hl('TokenCompiled').italic, nil, 'Ultra cache used Flint callback result')
-load('light', 'token-ultra')
+load_theme('light', 'token-ultra')
 equal(vim.g.colors_name, 'token-ultra', 'compiled Ultra light colors_name')
 truthy(hl('TokenCompiled').undercurl and not hl('TokenCompiled').bold, 'compiled Ultra light callback result incorrect')
-load('dark', 'token-meridian')
+load_theme('dark', 'token-meridian')
 equal(vim.g.colors_name, 'token-meridian', 'compiled Meridian colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').strikethrough, 'compiled Meridian callback result incorrect')
-load('light', 'token-meridian')
+load_theme('light', 'token-meridian')
 equal(vim.g.colors_name, 'token-meridian', 'compiled Meridian light colors_name')
 truthy(
   hl('TokenCompiled').strikethrough and not hl('TokenCompiled').bold,
   'compiled Meridian light callback result incorrect'
 )
-load('dark', 'token-melange')
+load_theme('dark', 'token-melange')
 equal(vim.g.colors_name, 'token-melange', 'compiled Melange colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').reverse, 'compiled Melange callback result incorrect')
 equal(hl('TokenCompiled').strikethrough, nil, 'Melange cache used Meridian callback result')
-load('light', 'token-melange')
+load_theme('light', 'token-melange')
 equal(vim.g.colors_name, 'token-melange', 'compiled Melange light colors_name')
 truthy(hl('TokenCompiled').reverse and not hl('TokenCompiled').bold, 'compiled Melange light callback result incorrect')
 
 token.setup({ transparent = true })
-equal(compile.load('dark'), false, 'configuration change reused stale cache')
-equal(compile.load('dark', 'token-flint'), false, 'configuration change reused stale Flint cache')
-equal(compile.load('dark', 'token-temper'), false, 'configuration change reused stale Temper cache')
-equal(compile.load('dark', 'token-ultra'), false, 'configuration change reused stale Ultra cache')
-equal(compile.load('dark', 'token-meridian'), false, 'configuration change reused stale Meridian cache')
-equal(compile.load('dark', 'token-melange'), false, 'configuration change reused stale Melange cache')
+for _, appearance in ipairs(appearances) do
+  equal(
+    compile.load('dark', appearance.name),
+    false,
+    'configuration change reused the stale ' .. appearance.name .. ' cache'
+  )
+end
 truthy(vim.uv.fs_stat(dark_path), 'configuration mismatch removed a cache another instance may use')
 
 token.setup({
@@ -2928,47 +2859,26 @@ token.setup({
 })
 truthy(compile.load('dark'), 'matching configuration did not reuse its cache')
 
-local meridian_file = assert(io.open(meridian_dark_path, 'wb'))
-assert(meridian_file:write('corrupt'))
-assert(meridian_file:close())
-equal(compile.load('dark', 'token-meridian'), false, 'corrupt Meridian cache did not fall back')
-equal(vim.uv.fs_stat(meridian_dark_path), nil, 'corrupt Meridian cache was not removed')
-truthy(compile.load('dark'), 'corrupt Meridian cache affected classic Token')
-truthy(compile.load('dark', 'token-flint'), 'corrupt Meridian cache affected Flint')
-truthy(compile.load('dark', 'token-temper'), 'corrupt Meridian cache affected Temper')
-truthy(compile.load('dark', 'token-ultra'), 'corrupt Meridian cache affected Ultra')
-
-local ultra_file = assert(io.open(ultra_dark_path, 'wb'))
-assert(ultra_file:write('corrupt'))
-assert(ultra_file:close())
-equal(compile.load('dark', 'token-ultra'), false, 'corrupt Ultra cache did not fall back')
-equal(vim.uv.fs_stat(ultra_dark_path), nil, 'corrupt Ultra cache was not removed')
-truthy(compile.load('dark'), 'corrupt Ultra cache affected classic Token')
-truthy(compile.load('dark', 'token-flint'), 'corrupt Ultra cache affected Flint')
-truthy(compile.load('dark', 'token-temper'), 'corrupt Ultra cache affected Temper')
-
-local temper_file = assert(io.open(temper_dark_path, 'wb'))
-assert(temper_file:write('corrupt'))
-assert(temper_file:close())
-equal(compile.load('dark', 'token-temper'), false, 'corrupt Temper cache did not fall back')
-equal(vim.uv.fs_stat(temper_dark_path), nil, 'corrupt Temper cache was not removed')
-truthy(compile.load('dark'), 'corrupt Temper cache affected classic Token')
-truthy(compile.load('dark', 'token-flint'), 'corrupt Temper cache affected Flint')
-
-local flint_file = assert(io.open(flint_dark_path, 'wb'))
-assert(flint_file:write('corrupt'))
-assert(flint_file:close())
-equal(compile.load('dark', 'token-flint'), false, 'corrupt Flint cache did not fall back')
-equal(vim.uv.fs_stat(flint_dark_path), nil, 'corrupt Flint cache was not removed')
-truthy(compile.load('dark'), 'corrupt Flint cache affected classic Token')
+-- A corrupt cache falls back and is removed without affecting any other appearance.
+for _, appearance in ipairs(appearances) do
+  local name = appearance.name
+  local path = compile.path('dark', name)
+  local intact = path .. '.intact'
+  assert(vim.uv.fs_copyfile(path, intact))
+  local corrupt_file = assert(io.open(path, 'wb'))
+  assert(corrupt_file:write('corrupt'))
+  assert(corrupt_file:close())
+  equal(compile.load('dark', name), false, 'corrupt ' .. name .. ' cache did not fall back')
+  equal(vim.uv.fs_stat(path), nil, 'corrupt ' .. name .. ' cache was not removed')
+  for _, other in ipairs(appearances) do
+    if other.name ~= name then
+      truthy(compile.load('dark', other.name), 'corrupt ' .. name .. ' cache affected ' .. other.name)
+    end
+  end
+  assert(vim.uv.fs_rename(intact, path))
+end
 
 local file = assert(io.open(dark_path, 'wb'))
-assert(file:write('corrupt'))
-assert(file:close())
-equal(compile.load('dark'), false, 'corrupt cache did not fall back')
-equal(vim.uv.fs_stat(dark_path), nil, 'corrupt cache was not removed')
-
-file = assert(io.open(dark_path, 'wb'))
 assert(file:write(string.dump(function()
   vim.g.token_legacy_cache_applied = true
 end)))
@@ -2979,7 +2889,7 @@ equal(vim.g.token_legacy_cache_applied, nil, 'legacy executable cache was applie
 equal(vim.uv.fs_stat(dark_path), nil, 'legacy executable cache was not removed')
 
 local failed_cache = assert(
-  _G.load(
+  load(
     string.format(
       'return { format = 2, config = %q, apply = function() error({ message = "cache execution failed" }) end }',
       compile.config_key()
@@ -2989,7 +2899,7 @@ local failed_cache = assert(
 file = assert(io.open(dark_path, 'wb'))
 assert(file:write('token-cache-v1\n' .. string.dump(failed_cache)))
 assert(file:close())
-load('dark')
+load_theme('dark')
 truthy(hl('TokenCompiled').bold, 'failed compiled cache did not reach dynamic fallback')
 equal(vim.uv.fs_stat(dark_path), nil, 'failed compiled cache was not removed')
 
@@ -2999,7 +2909,7 @@ truthy(compile.load('dark'), 'cache did not load before clearing')
 vim.fn.writefile({ 'legacy configuration-hashed cache' }, legacy_hashed_cache)
 vim.fn.writefile({ 'unrelated' }, unrelated_cache_file)
 compile.clear()
-for _, appearance in ipairs(require('token.appearance').all()) do
+for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
     equal(
       vim.uv.fs_stat(compile.path(background, appearance.name)),
@@ -3035,7 +2945,7 @@ end
 local function parity(config, label)
   token.setup(config)
   local expected = {}
-  for _, appearance in ipairs(require('token.appearance').all()) do
+  for _, appearance in ipairs(appearances) do
     expected[appearance.name] = {}
     for _, background in ipairs({ 'dark', 'light' }) do
       local _, groups = require('token.theme').build(background, appearance.name)
@@ -3059,7 +2969,7 @@ local function parity(config, label)
   end
 
   local dynamic = {}
-  for _, appearance in ipairs(require('token.appearance').all()) do
+  for _, appearance in ipairs(appearances) do
     dynamic[appearance.name] = {}
     for _, background in ipairs({ 'dark', 'light' }) do
       for index = 0, 15 do
@@ -3070,7 +2980,7 @@ local function parity(config, label)
         false,
         label .. ' unexpectedly found a compiled cache for ' .. appearance.name
       )
-      load(background, appearance.name)
+      load_theme(background, appearance.name)
       equal(vim.g.colors_name, appearance.name, label .. ' dynamic colors_name for ' .. appearance.name)
       dynamic[appearance.name][background] = {
         groups = applied_groups(expected[appearance.name][background]),
@@ -3080,7 +2990,7 @@ local function parity(config, label)
   end
 
   compile.compile()
-  for _, appearance in ipairs(require('token.appearance').all()) do
+  for _, appearance in ipairs(appearances) do
     for _, background in ipairs({ 'dark', 'light' }) do
       for index = 0, 15 do
         vim.g['terminal_color_' .. index] = nil
@@ -3116,7 +3026,7 @@ parity({ styles = style_reach }, 'styled')
 token.setup()
 for _, appearance in ipairs(appearances) do
   for _, background in ipairs({ 'dark', 'light' }) do
-    load(background, appearance.name)
+    load_theme(background, appearance.name)
     local label = appearance.name .. ' ' .. background
     local function ratio(group, surface_group)
       local surface = hl(surface_group or 'Normal').bg

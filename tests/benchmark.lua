@@ -1,5 +1,11 @@
 vim.opt.runtimepath:append(vim.fn.getcwd())
 
+-- The benchmark compiles into stdpath('cache')/token. `make benchmark` points
+-- XDG_CACHE_HOME at a temporary directory and sets TOKEN_ISOLATED_CACHE.
+if not vim.env.TOKEN_ISOLATED_CACHE then
+  error('run `make benchmark`: compiling needs its temporary XDG_CACHE_HOME', 0)
+end
+
 local token = require('token')
 
 local function median(values)
@@ -18,6 +24,10 @@ local function run(config, colorscheme)
     count = vim.tbl_count(vim.api.nvim_get_hl(0, {}))
   end
   return median(samples), count
+end
+
+local function label_for(appearance)
+  return appearance.name == 'token' and 'classic' or (appearance.display_name:gsub('^Token ', ''))
 end
 
 local results = {}
@@ -50,22 +60,22 @@ end
 
 for _, appearance in ipairs(appearances) do
   local result = results[appearance.name]
-  local label = appearance.name == 'token' and 'classic' or appearance.display_name:gsub('^Token ', '')
+  local label = label_for(appearance)
   print(string.format('%s filtered warm reload: %.3f ms, %d groups', label, result.filtered_ms, result.filtered_groups))
 end
 for _, appearance in ipairs(appearances) do
   local result = results[appearance.name]
-  local label = appearance.name == 'token' and 'classic' or appearance.display_name:gsub('^Token ', '')
+  local label = label_for(appearance)
   print(string.format('%s compiled warm reload: %.3f ms, %d groups', label, result.compiled_ms, result.compiled_groups))
 end
 for _, appearance in ipairs(appearances) do
   local result = results[appearance.name]
-  local label = appearance.name == 'token' and 'classic' or appearance.display_name:gsub('^Token ', '')
+  local label = label_for(appearance)
   print(string.format('%s all-plugin warm reload: %.3f ms, %d groups', label, result.all_ms, result.all_groups))
 end
 token.setup({})
 for _, appearance in ipairs(appearances) do
-  local label = appearance.name == 'token' and 'classic' or appearance.display_name:gsub('^Token ', '')
+  local label = label_for(appearance)
   local dark_size = vim.uv.fs_stat(require('token.compile').path('dark', appearance.name)).size
   local light_size = vim.uv.fs_stat(require('token.compile').path('light', appearance.name)).size
   print(string.format('%s bytecode: dark %d bytes, light %d bytes', label, dark_size, light_size))
