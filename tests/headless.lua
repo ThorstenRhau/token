@@ -1568,6 +1568,45 @@ for _, appearance in ipairs(appearances) do
   end
 end
 
+-- Colors the VS Code theme sets where the VS Code default does not fit Token's surfaces.
+for _, appearance in ipairs(appearances) do
+  for _, variant in ipairs({ 'dark', 'light' }) do
+    local p = require(appearance.palette)(variant)
+    local path = 'contrib/vscode/themes/' .. appearance.slug .. '-' .. variant .. '-color-theme.json'
+    local colors = vim.json.decode(read_text(path)).colors
+    for _, check in ipairs({
+      { 'statusBar.debuggingForeground', colors['statusBar.debuggingBackground'], 4.5 },
+      { 'statusBarItem.prominentForeground', colors['statusBarItem.prominentBackground'], 4.5 },
+      { 'input.placeholderForeground', colors['input.background'], 4.5 },
+      { 'editor.placeholder.foreground', colors['input.background'], 4.5 },
+      { 'peekViewResult.selectionForeground', colors['peekViewResult.selectionBackground'], 4.5 },
+      { 'editorBracketHighlight.foreground1', p.bg3, 4.5 },
+      { 'editorBracketHighlight.foreground2', p.bg3, 4.5 },
+      { 'editorBracketHighlight.foreground3', p.bg3, 4.5 },
+      { 'gitDecoration.addedResourceForeground', p.bg2, 4.5 },
+      { 'gitDecoration.modifiedResourceForeground', p.bg2, 4.5 },
+      { 'gitDecoration.deletedResourceForeground', p.bg2, 4.5 },
+      { 'gitDecoration.renamedResourceForeground', p.bg2, 4.5 },
+      { 'gitDecoration.conflictingResourceForeground', p.bg2, 4.5 },
+      { 'gitDecoration.ignoredResourceForeground', p.bg2, 3 },
+      { 'testing.iconPassed', p.bg2, 3 },
+      { 'symbolIcon.classForeground', p.bg2, 3 },
+      { 'mergeEditor.conflict.unhandledFocused.border', p.bg3, 3 },
+      { 'mergeEditor.conflict.handledFocused.border', p.bg3, 3 },
+      { 'scmGraph.foreground1', p.bg2, 3 },
+      { 'scmGraph.foreground2', p.bg2, 3 },
+      { 'scmGraph.foreground3', p.bg2, 3 },
+      { 'scmGraph.foreground4', p.bg2, 3 },
+      { 'scmGraph.foreground5', p.bg2, 3 },
+      { 'scmGraph.historyItemBaseRefColor', p.bg2, 3 },
+    }) do
+      local key, background, minimum = unpack(check)
+      local label = 'VS Code ' .. key .. ' contrast for ' .. appearance.name .. ' ' .. variant
+      truthy(contrast(colors[key], background) >= minimum, label)
+    end
+  end
+end
+
 local palette_anchors = {
   token = {
     dark = {
