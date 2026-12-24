@@ -1,7 +1,10 @@
 -- nvim-treesitter tags call sites with plain `@function` in these languages, so
 -- the capture cannot mean "definition" there and they keep the call style.
+-- Captures resolve by the parser's language, so one that inherits another's
+-- query, such as terraform from hcl, needs its own entry.
 local call_site_languages = {
   'angular',
+  'apex',
   'awk',
   'bass',
   'cmake',
@@ -16,6 +19,8 @@ local call_site_languages = {
   'groovy',
   'groq',
   'hcl',
+  'heex',
+  'helm',
   'inko',
   'kcl',
   'latex',
@@ -23,6 +28,7 @@ local call_site_languages = {
   'llvm',
   'meson',
   'mlir',
+  'nickel',
   'nu',
   'pascal',
   'prisma',
@@ -34,9 +40,11 @@ local call_site_languages = {
   'soql',
   'sourcepawn',
   'sparql',
+  'styled',
   'tablegen',
   'tcl',
   'teal',
+  'terraform',
   'tiger',
   'vala',
   'vhdl',

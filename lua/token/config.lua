@@ -25,7 +25,7 @@
 ---@field comments? token.HighlightAttributes Style comments, documentation comments, and comment annotations.
 ---@field conditionals? token.HighlightAttributes Style conditional keywords after `keywords`.
 ---@field constants? token.HighlightAttributes Style constants, macros, and booleans.
----@field functions? token.HighlightAttributes Style functions, methods, calls, and constructors.
+---@field functions? token.HighlightAttributes Style functions, methods, calls, and macros.
 ---@field keywords? token.HighlightAttributes Style statements and all keyword captures.
 ---@field loops? token.HighlightAttributes Style loop and repeat keywords after `keywords`.
 ---@field numbers? token.HighlightAttributes Style integer and floating-point literals.

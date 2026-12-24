@@ -4,7 +4,6 @@ local function dap_ui(p)
   return {
     -- window
     DapUINormal = { fg = p.fg0, bg = p.bg1 },
-    DapUINormalNC = { link = 'DapUINormal' },
     DapUIEndofBuffer = { fg = p.bg1 },
     DapUIFloatNormal = { link = 'NormalFloat' },
     DapUIFloatBorder = { link = 'FloatBorder' },

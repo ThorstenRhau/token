@@ -32,9 +32,6 @@ function M.load(colorscheme)
   -- Try compiled cache first
   local compile = require('token.compile')
   if compile.load(bg, appearance.name) then
-    for wrapper in pairs(lualine_wrappers) do
-      package.loaded[wrapper] = nil
-    end
     return
   end
 

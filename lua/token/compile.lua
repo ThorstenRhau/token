@@ -3,6 +3,12 @@ local M = {}
 local cache_format = 2
 local cache_header = 'token-cache-v1\n'
 local loaded_caches = {}
+-- First dump of each callback, taken before Token runs it. Newer LuaJIT versions
+-- leak a counter of created closures into later dumps.
+-- shortcut: keyed by function object, so a callback that the same code creates
+-- again several times in one session, such as in a toggle that calls setup(),
+-- can still miss the cache. Clearing the flag bits in the dump would cover it.
+local callback_dumps = setmetatable({}, { __mode = 'k' })
 -- Caches from releases that keyed file names by a configuration hash.
 local legacy_cache_name = '%-' .. string.rep('%x', 16) .. '%.lua$'
 
@@ -35,11 +41,17 @@ end
 local function stable(value)
   local kind = type(value)
   if kind == 'function' then
-    local ok, dumped = pcall(string.dump, value)
-    if not ok then
-      error('token: callbacks must be dumpable Lua functions for compilation', 0)
+    if not callback_dumps[value] then
+      -- Deterministic ('d'), because LuaJIT otherwise orders table literals
+      -- differently in each process. LuaJIT before 2024-01 ignores the flag.
+      -- Stripped ('s'), so that moving a callback to another line keeps its key.
+      local ok, dumped = pcall(string.dump, value, 'sd')
+      if not ok then
+        error('token: callbacks must be dumpable Lua functions for compilation', 0)
+      end
+      callback_dumps[value] = dumped
     end
-    return 'function:' .. dumped
+    return 'function:' .. callback_dumps[value]
   end
   if kind ~= 'table' then
     return kind .. ':' .. tostring(value)
@@ -225,6 +237,12 @@ end
 ---@param colorscheme? string
 ---@return boolean
 function M.load(background, colorscheme)
+  -- Dump the callbacks before the dynamic path runs them, even without a cache.
+  -- Non-dumpable callbacks cannot be compiled; use the dynamic path.
+  local key_ok, config_key = pcall(M.config_key)
+  if not key_ok then
+    return false
+  end
   local path_ok, path = pcall(M.path, background, colorscheme)
   if not path_ok then
     return false
@@ -232,11 +250,6 @@ function M.load(background, colorscheme)
   local stat = vim.uv.fs_stat(path)
   if not stat then
     loaded_caches[path] = nil
-    return false
-  end
-  -- Non-dumpable callbacks cannot be compiled; use the dynamic path.
-  local key_ok, config_key = pcall(M.config_key)
-  if not key_ok then
     return false
   end
   local stamp = cache_stamp(stat)

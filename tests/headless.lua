@@ -1992,6 +1992,12 @@ local runtime_roles = {
   { '@function.call', 'regular', 'call' },
   { '@function.method.call', 'regular' },
   { '@function.css', 'regular', 'call' },
+  { '@function.apex', 'regular', 'call' },
+  { '@function.heex', 'regular', 'call' },
+  { '@function.helm', 'regular', 'call' },
+  { '@function.nickel', 'regular', 'call' },
+  { '@function.styled', 'regular', 'call' },
+  { '@function.terraform', 'regular', 'call' },
   { '@lsp.type.function', 'regular' },
   { '@lsp.type.method', 'regular' },
   { '@type', 'regular', 'type' },
@@ -2843,7 +2849,9 @@ end
 load_theme('dark', 'token-flint')
 equal(vim.g.colors_name, 'token-flint', 'compiled Flint colors_name')
 truthy(hl('TokenCompiled').bold and hl('TokenCompiled').italic, 'compiled Flint callback result incorrect')
+require('lualine.themes.token-flint')
 load_theme('light', 'token-flint')
+equal(package.loaded['lualine.themes.token-flint'], nil, 'compiled load kept the previous Lualine theme')
 equal(vim.g.colors_name, 'token-flint', 'compiled Flint light colors_name')
 truthy(hl('TokenCompiled').italic and not hl('TokenCompiled').bold, 'compiled Flint light callback result incorrect')
 load_theme('dark', 'token-temper')
@@ -2961,6 +2969,58 @@ equal(vim.uv.fs_stat(legacy_hashed_cache), nil, 'clear kept a legacy configurati
 truthy(vim.uv.fs_stat(unrelated_cache_file), 'clear removed a file it did not write')
 assert(os.remove(unrelated_cache_file))
 equal(compile.load('dark'), false, 'cleared cache still loaded')
+compile.clear()
+
+-- A restarted Neovim accepts the cache. LuaJIT orders table literals in a plain
+-- `string.dump` differently in each process, so only new processes can show it.
+-- The nested function changes later dumps once the callback has run a few times.
+local restart_callback = [[
+return function(groups, colors)
+  local function set(name, highlight)
+    groups[name] = highlight
+  end
+  set('TokenA', { fg = colors.accent, bg = colors.bg0, bold = true, italic = true, underline = true })
+  set('TokenB', { fg = colors.fg0, bg = colors.bg1, sp = colors.red, undercurl = true, nocombine = true })
+end
+]]
+local function use_callback(source)
+  token.setup({ on_highlights = assert(load(source))() })
+end
+use_callback(restart_callback)
+for _ = 1, 4 do
+  load_theme('dark')
+end
+compile.compile()
+compile.compile()
+truthy(compile.load('dark'), 'running a callback invalidated its cache')
+local restart_script = vim.fn.tempname()
+vim.fn.writefile(
+  vim.split(
+    string.format(
+      [[
+vim.opt.runtimepath:append(%q)
+require('token').setup({ on_highlights = assert(load(%q))() })
+io.write(tostring(require('token.compile').load('dark')))
+]],
+      root,
+      restart_callback
+    ),
+    '\n'
+  ),
+  restart_script
+)
+for _ = 1, 4 do
+  local restarted = vim
+    .system({ vim.v.progpath, '--headless', '-u', 'NONE', '-l', restart_script }, { text = true })
+    :wait(30000)
+  equal(restarted.code, 0, 'restarted Neovim failed: ' .. tostring(restarted.stderr))
+  equal(restarted.stdout, 'true', 'restarted Neovim ignored a matching cache')
+end
+assert(os.remove(restart_script))
+use_callback('\n\n' .. restart_callback)
+truthy(compile.load('dark'), 'moving a callback to another line invalidated the cache')
+use_callback((restart_callback:gsub('colors%.red', 'colors.blue')))
+equal(compile.load('dark'), false, 'changed callback body reused the stale cache')
 compile.clear()
 
 -- Complete dynamic and compiled maps, including ANSI colors, must match for both registry modes.
