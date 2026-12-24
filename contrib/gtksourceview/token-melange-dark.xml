@@ -39,7 +39,7 @@
     <style name="def:keyword" foreground="#ea9f63" bold="true"/>
     <style name="def:statement" foreground="#ea9f63" bold="true"/>
     <style name="def:type" foreground="#86aeb1"/>
-    <style name="def:operator" foreground="#b5ada3"/>
+    <style name="def:operator" foreground="#ee907c"/>
     <style name="def:preprocessor" foreground="#ea9f63" bold="true"/>
     <style name="def:error" foreground="#c88b8f" bold="true"/>
     <style name="def:warning" foreground="#c19a47"/>

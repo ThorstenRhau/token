@@ -114,7 +114,7 @@
       <key>xcode.syntax.identifier.class</key>
       <string>0.505882 0.647059 0.768627 1</string>
       <key>xcode.syntax.identifier.class.system</key>
-      <string>0.694118 0.584314 0.792157 1</string>
+      <string>0.505882 0.647059 0.768627 1</string>
       <key>xcode.syntax.identifier.constant</key>
       <string>0.694118 0.584314 0.792157 1</string>
       <key>xcode.syntax.identifier.constant.system</key>

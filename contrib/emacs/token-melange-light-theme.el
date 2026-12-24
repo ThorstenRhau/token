@@ -171,7 +171,7 @@
    `(font-lock-regexp-grouping-construct ((,class (:foreground ,blue :weight normal :slant normal :underline nil))))
    `(font-lock-escape-face             ((,class (:foreground ,blue :weight normal :slant normal :underline nil))))
    `(font-lock-number-face             ((,class (:foreground ,purple :weight normal :slant normal :underline nil))))
-   `(font-lock-operator-face           ((,class (:foreground ,fg1))))
+   `(font-lock-operator-face           ((,class (:foreground ,orange))))
    `(font-lock-delimiter-face          ((,class (:foreground ,comment))))
    `(font-lock-bracket-face            ((,class (:foreground ,comment))))
    `(font-lock-punctuation-face        ((,class (:foreground ,comment))))

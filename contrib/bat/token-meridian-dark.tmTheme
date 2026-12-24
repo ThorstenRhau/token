@@ -175,7 +175,7 @@
       <key>name</key>
       <string>Literal</string>
       <key>scope</key>
-      <string>constant, constant.language, variable.other.constant</string>
+      <string>constant, constant.language, support.constant, variable.other.constant</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>
@@ -357,7 +357,7 @@
       <key>name</key>
       <string>Property</string>
       <key>scope</key>
-      <string>variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key</string>
+      <string>variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key, support.type.property-name, support.type.vendored.property-name, entity.name.tag.toml, entity.name.tag.yaml</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>

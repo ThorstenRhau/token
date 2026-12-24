@@ -60,10 +60,10 @@
   --text-highlight-bg: #4d4231;
   --caret-color: #e89a49;
 
-  --link-color: #7cc1dc;
-  --link-color-hover: #e89a49;
-  --link-external-color: #7cc1dc;
-  --link-external-color-hover: #e89a49;
+  --link-color: #e89a49;
+  --link-color-hover: #7cc1dc;
+  --link-external-color: #e89a49;
+  --link-external-color-hover: #7cc1dc;
   --tag-color: #f8c88f;
   --tag-color-hover: #e89a49;
   --tag-background: #30302c;
@@ -177,7 +177,7 @@
   --code-punctuation: #6c645b;
   --code-string: #005f2f;
   --code-tag: #0048b3;
-  --code-value: #005f2f;
+  --code-value: #095b62;
 }
 
 .cm-comment { font-style: italic; }

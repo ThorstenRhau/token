@@ -90,6 +90,12 @@ string. Without that, `keyword.operator` turns bold through `keyword`, and calls
 turn bold through `entity.name.function`. `make check` cannot see these leaks,
 because they only appear when a real grammar tokenizes code.
 
+Some grammars give booleans and null values one scope, such as
+`constant.language.python` for both `True` and `None`. Neovim colors the two
+differently in Melange and Meridian light, whose `number` role differs from
+`literal`. One scope can only take one color, so the TextMate themes keep the
+literal color there. That matches Neovim for `None` but not for `True`.
+
 Each appearance sets its own palette contrast. The syntax hierarchy above is
 the shared contrast contract. `blue`, `purple`, `cyan` and `orange` are role
 slots that hold different syntax roles per appearance. Their hue is not stable

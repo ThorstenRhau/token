@@ -175,7 +175,7 @@
       <key>name</key>
       <string>Boolean</string>
       <key>scope</key>
-      <string>constant.language.boolean</string>
+      <string>constant.language</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>
@@ -201,7 +201,7 @@
       <key>name</key>
       <string>Constant</string>
       <key>scope</key>
-      <string>constant, constant.language, support.constant, variable.other.constant</string>
+      <string>constant, support.constant, variable.other.constant</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>
@@ -370,7 +370,7 @@
       <key>name</key>
       <string>Special</string>
       <key>scope</key>
-      <string>variable.language, constant.language.null, constant.language.undefined</string>
+      <string>variable.language</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>
@@ -422,7 +422,7 @@
       <key>name</key>
       <string>Property</string>
       <key>scope</key>
-      <string>variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key</string>
+      <string>variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key, support.type.property-name, support.type.vendored.property-name, entity.name.tag.toml, entity.name.tag.yaml</string>
       <key>settings</key>
       <dict>
         <key>foreground</key>

@@ -82,12 +82,12 @@
   --code-function: #cda44f;
   --code-important: #c88b8f;
   --code-keyword: #ea9f63;
-  --code-operator: #b5ada3;
+  --code-operator: #ee907c;
   --code-property: #b298b0;
   --code-punctuation: #af997d;
   --code-string: #a2a9d0;
   --code-tag: #cda44f;
-  --code-value: #a2a9d0;
+  --code-value: #d59ec6;
 }
 
 .theme-light {
@@ -172,12 +172,12 @@
   --code-function: #634f00;
   --code-important: #9c5364;
   --code-keyword: #773a03;
-  --code-operator: #594a41;
+  --code-operator: #ac0a1f;
   --code-property: #655066;
   --code-punctuation: #735c4c;
   --code-string: #3b5198;
   --code-tag: #634f00;
-  --code-value: #3b5198;
+  --code-value: #843476;
 }
 
 .cm-comment { font-style: italic; }

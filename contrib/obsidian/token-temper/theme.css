@@ -60,10 +60,10 @@
   --text-highlight-bg: #4a402e;
   --caret-color: #5cc1b3;
 
-  --link-color: #53b4ce;
-  --link-color-hover: #5cc1b3;
-  --link-external-color: #53b4ce;
-  --link-external-color-hover: #5cc1b3;
+  --link-color: #5cc1b3;
+  --link-color-hover: #53b4ce;
+  --link-external-color: #5cc1b3;
+  --link-external-color-hover: #53b4ce;
   --tag-color: #e7cdff;
   --tag-color-hover: #5cc1b3;
   --tag-background: #30363e;
@@ -150,10 +150,10 @@
   --text-highlight-bg: #e9ddbe;
   --caret-color: #005850;
 
-  --link-color: #055667;
-  --link-color-hover: #005850;
-  --link-external-color: #055667;
-  --link-external-color-hover: #005850;
+  --link-color: #005850;
+  --link-color-hover: #055667;
+  --link-external-color: #005850;
+  --link-external-color-hover: #055667;
   --tag-color: #683495;
   --tag-color-hover: #005850;
   --tag-background: #ebeff2;

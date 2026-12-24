@@ -341,6 +341,11 @@ local word_operator_scopes = table.concat({
 -- would otherwise leave in the string color.
 local docstring_scopes = 'string.quoted.docstring, string.quoted.docstring punctuation.definition.string'
 
+-- Grammars scope the keys of CSS, JSON, TOML and YAML as types or tags; Neovim
+-- colors them as properties.
+local property_scopes =
+  'variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key, support.type.property-name, support.type.vendored.property-name, entity.name.tag.toml, entity.name.tag.yaml'
+
 local function textmate_scope_rules(p, appearance, variant)
   local profile = role_profile(p, variant, appearance)
   local headings = heading_colors(p, profile)
@@ -374,8 +379,8 @@ local function textmate_scope_rules(p, appearance, variant)
       { 'Docstring', docstring_scopes, r.comment.fg, nil },
       {
         'Literal',
-        r.number and 'constant, constant.language, variable.other.constant'
-          or 'constant, constant.language, constant.numeric, variable.other.constant',
+        r.number and 'constant, constant.language, support.constant, variable.other.constant'
+          or 'constant, constant.language, constant.numeric, support.constant, variable.other.constant',
         r.literal.fg,
         nil,
       },
@@ -422,12 +427,7 @@ local function textmate_scope_rules(p, appearance, variant)
         nil,
       },
       { 'Identifier', 'variable, support.variable, meta.definition.variable', r.variable.fg, nil },
-      {
-        'Property',
-        'variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key',
-        property.fg,
-        nil,
-      },
+      { 'Property', property_scopes, property.fg, nil },
       { 'Delimiter', 'punctuation, meta.brace, meta.delimiter, meta.bracket', r.punctuation.fg, nil },
       { 'Parameter', 'variable.parameter', r.parameter.fg, nil },
       { 'Heading 1', 'heading.1.markdown, markup.heading.setext.1.markdown', headings[1], nil },
@@ -502,9 +502,9 @@ local function textmate_scope_rules(p, appearance, variant)
     { 'String', 'string, punctuation.definition.string', p.green, nil },
     { 'Docstring', docstring_scopes, p.comment, nil },
     { 'String escape', 'constant.character.escape', p.purple, nil },
-    { 'Boolean', 'constant.language.boolean', p.orange, nil },
+    { 'Boolean', 'constant.language', p.orange, nil },
     { 'Number', 'constant.numeric', p.orange, nil },
-    { 'Constant', 'constant, constant.language, support.constant, variable.other.constant', p.purple, nil },
+    { 'Constant', 'constant, support.constant, variable.other.constant', p.purple, nil },
     { 'Type definition', type_definition_scopes, p.blue, nil },
     { 'Type', 'entity.name.type, storage.type, support.type, entity.other.inherited-class', p.blue, nil },
     { 'Declaration keyword', declaration_keyword_scopes, p.accent2, nil },
@@ -522,16 +522,11 @@ local function textmate_scope_rules(p, appearance, variant)
     { 'Tag attribute', 'entity.other.attribute-name', p.accent2, nil },
     { 'Attribute', 'meta.annotation, storage.type.annotation', p.purple, nil },
     { 'Label', 'entity.name.label, constant.other.label', p.accent2, nil },
-    { 'Special', 'variable.language, constant.language.null, constant.language.undefined', p.purple, nil },
+    { 'Special', 'variable.language', p.purple, nil },
     { 'Debug', 'keyword.other.debugger', p.red, nil },
     { 'Exception', 'keyword.control.exception, keyword.control.trycatch', p.red, nil },
     { 'Identifier', 'variable, support.variable, meta.definition.variable', p.fg0, nil },
-    {
-      'Property',
-      'variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key',
-      p.property,
-      nil,
-    },
+    { 'Property', property_scopes, p.property, nil },
     { 'Delimiter', 'punctuation, meta.brace, meta.delimiter, meta.bracket', p.comment, nil },
     { 'Parameter', 'variable.parameter', p.fg1, nil },
     { 'Heading 1', 'heading.1.markdown, markup.heading.setext.1.markdown', headings[1], nil },
@@ -804,6 +799,7 @@ local function gen_gtksourceview(p, variant, _term, appearance)
       ['def:function'] = { fg = r.definition.fg },
       ['def:builtin'] = { fg = r.builtin.fg },
       ['def:type'] = { fg = r.type.fg },
+      ['def:operator'] = { fg = r.operator.fg },
       ['def:preprocessor'] = { fg = r.control.fg },
       ['def:keyword'] = { fg = r.control.fg },
       ['def:statement'] = { fg = r.control.fg },
@@ -1620,7 +1616,7 @@ local function gen_xcode(p, variant, _term, appearance)
     { 'xcode.syntax.declaration.other', p.accent },
     { 'xcode.syntax.declaration.type', p.blue },
     { 'xcode.syntax.identifier.class', p.blue },
-    { 'xcode.syntax.identifier.class.system', p.purple },
+    { 'xcode.syntax.identifier.class.system', p.blue },
     { 'xcode.syntax.identifier.constant', p.purple },
     { 'xcode.syntax.identifier.constant.system', p.purple },
     { 'xcode.syntax.identifier.function', p.accent },
@@ -2151,6 +2147,9 @@ local function obsidian_theme_block(p, variant, appearance)
   local headings = heading_colors(p, profile)
   local code_literal = profile and profile.syntax.literal.fg or p.green
   local code_tag = profile and profile.syntax.tag.fg or p.purple
+  local link = profile and profile.syntax.link.fg or p.blue
+  -- Appearances whose links use the accent hover in blue, so hover stays visible.
+  local link_hover = link == p.accent and p.blue or p.accent
   local base = variant == 'dark'
       and {
         p.bg0,
@@ -2235,10 +2234,10 @@ local function obsidian_theme_block(p, variant, appearance)
     '  --text-highlight-bg: ' .. p.match .. ';',
     '  --caret-color: ' .. p.accent .. ';',
     '',
-    '  --link-color: ' .. p.blue .. ';',
-    '  --link-color-hover: ' .. p.accent .. ';',
-    '  --link-external-color: ' .. p.blue .. ';',
-    '  --link-external-color-hover: ' .. p.accent .. ';',
+    '  --link-color: ' .. link .. ';',
+    '  --link-color-hover: ' .. link_hover .. ';',
+    '  --link-external-color: ' .. link .. ';',
+    '  --link-external-color-hover: ' .. link_hover .. ';',
     '  --tag-color: ' .. p.accent2 .. ';',
     '  --tag-color-hover: ' .. p.accent .. ';',
     '  --tag-background: ' .. p.bg4 .. ';',
@@ -2257,12 +2256,12 @@ local function obsidian_theme_block(p, variant, appearance)
     '  --code-function: ' .. (profile and profile.syntax.call.fg or p.accent) .. ';',
     '  --code-important: ' .. p.red .. ';',
     '  --code-keyword: ' .. (profile and profile.syntax.control.fg or p.accent2) .. ';',
-    '  --code-operator: ' .. p.fg1 .. ';',
+    '  --code-operator: ' .. (profile and profile.syntax.operator.fg or p.fg1) .. ';',
     '  --code-property: ' .. (profile and (profile.syntax.property or profile.syntax.variable).fg or p.property) .. ';',
     '  --code-punctuation: ' .. p.comment .. ';',
     '  --code-string: ' .. code_literal .. ';',
     '  --code-tag: ' .. code_tag .. ';',
-    '  --code-value: ' .. (profile and profile.syntax.literal.fg or p.orange) .. ';',
+    '  --code-value: ' .. (profile and (profile.syntax.number or profile.syntax.literal).fg or p.orange) .. ';',
     '}',
   })
 
@@ -2545,7 +2544,7 @@ local function gen_zsh(p, variant, _term, appearance)
   local func = s(r and r.call.fg or p.accent)
   local builtin = s(r and r.builtin.fg or p.blue)
   local literal = s(r and r.literal.fg or p.green)
-  local number = s(r and (r.number or r.literal).fg or p.purple)
+  local number = s(r and (r.number or r.literal).fg or p.orange)
   local variable = s(r and r.variable.fg or p.purple)
   local lines = {
     '# Generated by token colorscheme. Do not edit manually.',
@@ -2589,7 +2588,7 @@ local function gen_zsh(p, variant, _term, appearance)
     F .. "[back-dollar-quoted-argument]='fg=#" .. s(p.purple) .. "'",
     F .. "[assign]='fg=#" .. s(p.fg0) .. "'",
     F .. "[assign-array-bracket]='fg=#" .. literal .. "'",
-    F .. "[redirection]='fg=#" .. s(p.purple) .. "'",
+    F .. "[redirection]='fg=#" .. s(r and r.operator.fg or p.purple) .. "'",
     F .. "[comment]='fg=#" .. s(p.comment) .. ",italic'",
     F .. "[single-hyphen-option]='fg=#" .. s(p.fg1) .. "'",
     F .. "[double-hyphen-option]='fg=#" .. s(p.fg1) .. "'",

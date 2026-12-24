@@ -218,7 +218,7 @@
     },
     {
       "name": "Literal",
-      "scope": "constant, constant.language, variable.other.constant",
+      "scope": "constant, constant.language, support.constant, variable.other.constant",
       "settings": {
         "foreground": "#a2a9d0",
         "fontStyle": ""
@@ -330,7 +330,7 @@
     },
     {
       "name": "Property",
-      "scope": "variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key",
+      "scope": "variable.object.property, variable.other.property, variable.other.member, meta.object-literal.key, support.type.property-name, support.type.vendored.property-name, entity.name.tag.toml, entity.name.tag.yaml",
       "settings": {
         "foreground": "#b298b0",
         "fontStyle": ""

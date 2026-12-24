@@ -1407,6 +1407,7 @@ local function profile_face(entry, p, profile)
     ['font-lock-regexp-grouping-construct'] = r.literal,
     ['font-lock-escape-face'] = r.literal,
     ['font-lock-number-face'] = r.number or r.literal,
+    ['font-lock-operator-face'] = r.operator,
     ['font-lock-regexp-face'] = r.literal,
     ['font-lock-string-face'] = r.literal,
     link = r.link,

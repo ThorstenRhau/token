@@ -442,6 +442,7 @@ local function expected_semantic_colors(appearance, palette, variant)
       string = syntax.literal.fg,
       literal = syntax.literal.fg,
       number = (syntax.number or syntax.literal).fg,
+      operator = syntax.operator.fg,
       link = syntax.link.fg,
       heading = profile.headings[1],
     }
@@ -458,6 +459,7 @@ local function expected_semantic_colors(appearance, palette, variant)
     string = palette.green,
     literal = palette.purple,
     number = palette.orange,
+    operator = palette.fg1,
     link = palette.blue,
     heading = palette.accent,
   }
@@ -803,7 +805,7 @@ for _, appearance in ipairs(appearances) do
       ['comment'] = 'fg=#' .. palette.comment:sub(2) .. ',italic',
       ['subtle-bg'] = 'bg=#' .. palette.match:sub(2),
       ['optarg-string'] = 'fg=#' .. (r and r.literal.fg or palette.green):sub(2),
-      ['optarg-number'] = 'fg=#' .. (r and (r.number or r.literal).fg or palette.purple):sub(2),
+      ['optarg-number'] = 'fg=#' .. (r and (r.number or r.literal).fg or palette.orange):sub(2),
       ['recursive-base'] = 'none',
     }
     for name, style in pairs(styles) do
@@ -1144,6 +1146,34 @@ for _, appearance in ipairs(appearances) do
       end
       return fallback and foreground(fallback)
     end
+    -- The color a TextMate engine gives a scope: that of the longest selector
+    -- the scope starts with.
+    local function textmate_foreground(rules, scope)
+      local foreground
+      local longest = 0
+      for _, rule in ipairs(rules) do
+        for selector in rule.scope:gmatch('[^,%s]+') do
+          if #selector > longest and vim.startswith(scope .. '.', selector .. '.') then
+            longest = #selector
+            foreground = (rule.settings or rule).foreground
+          end
+        end
+      end
+      return foreground
+    end
+    local constant_builtin = profile and expected.literal or palette.orange
+    local textmate_scopes = {
+      ['constant.language.null.js'] = constant_builtin,
+      ['constant.language.python'] = constant_builtin,
+      ['constant.language.undefined.js'] = constant_builtin,
+      ['support.constant.property-value.css'] = expected.literal,
+      ['support.type.property-name.css'] = expected.property,
+      ['support.type.property-name.json'] = expected.property,
+      ['support.type.vendored.property-name.css'] = expected.property,
+      ['entity.name.tag.toml'] = expected.property,
+      ['entity.name.tag.yaml'] = expected.property,
+      ['entity.name.tag.html'] = profile and profile.syntax.tag.fg or palette.purple,
+    }
     local vscode =
       vim.json.decode(read_text('contrib/vscode/themes/' .. appearance.slug .. '-' .. variant .. '-color-theme.json'))
     local vscode_rules = {}
@@ -1198,6 +1228,9 @@ for _, appearance in ipairs(appearances) do
       'VS Code literal color ' .. label
     )
     equal(vscode_rules['Markup link'].foreground, expected.link, 'VS Code link color ' .. label)
+    for scope, color in pairs(textmate_scopes) do
+      equal(textmate_foreground(vscode.tokenColors, scope), color, 'VS Code ' .. scope .. ' color ' .. label)
+    end
     local vscode_preprocessor = vscode_rules.Preprocessor or vscode_rules.PreProc
     equal(vscode_preprocessor.fontStyle, 'bold', 'VS Code preprocessor typography ' .. label)
     equal(vscode_rules['Markup code'].fontStyle, '', 'VS Code markup code typography ' .. label)
@@ -1248,6 +1281,9 @@ for _, appearance in ipairs(appearances) do
       'Sublime literal color ' .. label
     )
     equal(sublime_rules['Markup link'].foreground, expected.link, 'Sublime link color ' .. label)
+    for scope, color in pairs(textmate_scopes) do
+      equal(textmate_foreground(sublime.rules, scope), color, 'Sublime ' .. scope .. ' color ' .. label)
+    end
     local sublime_preprocessor = sublime_rules.Preprocessor or sublime_rules.PreProc
     equal(sublime_preprocessor.font_style, 'bold', 'Sublime preprocessor typography ' .. label)
     equal(sublime_rules['Markup code'].font_style, '', 'Sublime markup code typography ' .. label)
@@ -1295,6 +1331,7 @@ for _, appearance in ipairs(appearances) do
     for style, color in pairs({
       statement = expected.control,
       boolean = expected.number,
+      operator = expected.operator,
       heading = expected_headings[1],
       heading0 = expected_headings[1],
       heading1 = expected_headings[1],
@@ -1317,12 +1354,24 @@ for _, appearance in ipairs(appearances) do
     for property, color in pairs({
       ['code-function'] = expected.call,
       ['code-keyword'] = expected.control,
+      ['code-operator'] = expected.operator,
       ['code-property'] = expected.property,
+      ['code-value'] = expected.number,
+      ['link-color'] = expected.link,
+      ['link-external-color'] = expected.link,
     }) do
       truthy(
         obsidian_block:find('--' .. property .. ': ' .. color:lower() .. ';', 1, true),
         'Obsidian ' .. property .. ' ' .. label
       )
+    end
+    if palette.blue ~= palette.accent then
+      for _, property in ipairs({ 'link-color-hover', 'link-external-color-hover' }) do
+        truthy(
+          not obsidian_block:find('--' .. property .. ': ' .. expected.link:lower() .. ';', 1, true),
+          'Obsidian ' .. property .. ' does not show on hover for ' .. label
+        )
+      end
     end
     for level = 1, 6 do
       truthy(
@@ -1344,6 +1393,18 @@ for _, appearance in ipairs(appearances) do
     end
     local emacs_number = assert(emacs:match('font%-lock%-number%-face[^\n]*:foreground ,([%w%-]+)'))
     equal(emacs_colors[emacs_number], expected.number, 'Emacs number color ' .. label)
+    local emacs_operator = assert(emacs:match('font%-lock%-operator%-face[^\n]*:foreground ,([%w%-]+)'))
+    equal(emacs_colors[emacs_operator], expected.operator, 'Emacs operator color ' .. label)
+    local zsh = read_text('contrib/zsh/' .. appearance.slug .. '-' .. variant .. '.zsh')
+    if profile then
+      truthy(zsh:find("[redirection]='fg=" .. expected.operator .. "'", 1, true), 'Zsh redirection color ' .. label)
+    end
+    for _, style in ipairs({ 'mathnum', 'for-loop-number' }) do
+      truthy(
+        zsh:find('[' .. style .. "]='fg=" .. expected.number .. "'", 1, true),
+        'Zsh ' .. style .. ' color ' .. label
+      )
+    end
     truthy(emacs:find('font%-lock%-keyword%-face[^\n]*:weight bold'), 'Emacs keyword typography ' .. label)
     truthy(emacs:find('font%-lock%-comment%-face[^\n]*:slant italic'), 'Emacs comment typography ' .. label)
     truthy(emacs:find('markdown%-list%-face[^\n]*:weight bold'), 'Emacs list typography ' .. label)
@@ -1373,6 +1434,11 @@ for _, appearance in ipairs(appearances) do
     equal(xcode_value(xcode, 'xcode.syntax.string'), xcode_rgba(expected.string), 'Xcode literal color ' .. label)
     equal(xcode_value(xcode, 'xcode.syntax.number'), xcode_rgba(expected.number), 'Xcode number color ' .. label)
     equal(xcode_value(xcode, 'xcode.syntax.url'), xcode_rgba(expected.link), 'Xcode link color ' .. label)
+    equal(
+      xcode_value(xcode, 'xcode.syntax.identifier.class.system'),
+      xcode_rgba(profile and expected.builtin or expected.type),
+      'Xcode system class color ' .. label
+    )
     equal(
       xcode_value(xcode, 'DVTMarkupTextPrimaryHeadingFont'),
       '.AppleSystemUIFontBold - 24.0',
