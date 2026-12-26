@@ -26,9 +26,9 @@ authority.
 
 ## Establish the baseline
 
-1. Read `AGENTS.md`, `README.md`, `docs/index.md`, `docs/architecture.md`,
-   `Makefile`, the appearance registry, runtime entry points,
-   theme/config/compile modules, typography, terminal and Lualine builders,
+1. Read `AGENTS.md`, `README.md`, `doc/token.txt`, `docs/index.md`,
+   `docs/architecture.md`, `Makefile`, the appearance registry, runtime entry
+   points, theme/config/compile modules, typography, terminal and Lualine builders,
    group registries, generators, tests, and relevant tool configuration. Follow
    references from the current registries instead of relying on a frozen
    appearance, plugin, or contrib inventory.
@@ -44,9 +44,9 @@ authority.
    checks every tracked `contrib/**` file with a native parser, the schema the
    file declares, or the application that consumes it, in an environment that
    ignores the caller's configuration. It prints each failure, the passed checks
-   per validator, and the files it skipped with the reason. It writes only to
-   its own temporary directory and needs network access for schemas and `uv` for
-   JSON Schema validation.
+   per validator, and for each skip reason a count and one example file. It
+   writes only to its own temporary directory and needs network access for
+   schemas and `uv` for JSON Schema validation.
 5. Treat a missing local tool or unavailable GUI as an unverified check, not a
    repository defect. Do not install tools or change persistent application
    settings.
@@ -119,9 +119,10 @@ a gap you can name.
   are set for each appearance and variant, configuration persists across
   reloads, and a reload leaves no stale groups. The tests check Lualine only
   partly, so probe the wrappers.
-- Check that public configuration validation and precedence match `README.md`:
-  palette callbacks, appearance overlays, shared typography, user styles,
-  surfaces, highlight overrides and callbacks, and attribute gates.
+- Check that public configuration validation and precedence match `README.md`
+  and `doc/token.txt`: palette callbacks, appearance overlays, shared
+  typography, user styles, surfaces, highlight overrides and callbacks, and
+  attribute gates.
 - Look for values that never take effect: an attribute or color set in a source
   that a later stage of the precedence chain always replaces.
 - Check the lifecycle of state Token writes, such as compiled caches: creation,
@@ -134,8 +135,8 @@ a gap you can name.
 
 - Verify core and plugin group modules conform to the current loaders, reference
   valid palette keys, and avoid unintentional cross-module dependencies.
-- Reconcile plugin files, the plugin registry, configuration keys, README
-  inventory, and headless load coverage.
+- Reconcile plugin files, the plugin registry, configuration keys, the README
+  and `doc/token.txt` inventories, and headless load coverage.
 - Compare supported plugin highlight names with upstream source. Fetch each
   plugin at a recorded tag or commit, with a shallow clone or release tarball,
   into the audit directory. Some plugins build group names at runtime, for
@@ -153,9 +154,9 @@ a gap you can name.
   output, and stale-file detection. Recommend changes to sources, never
   generated files.
 - Report the failures from `validate_contrib.sh`, grouped by root cause: one
-  broken generator source can fail many files. List its skipped files under
-  manual and unverified checks, and validate a skipped format by hand only when
-  a tool for it is available. Put state-changing GUI imports in the manual
+  broken generator source can fail many files. List each skip reason and its count
+  under manual and unverified checks, and validate a skipped format by hand only
+  when a tool for it is available. Put state-changing GUI imports in the manual
   checklist.
 - Review build targets, generators, installer safety, tests, hooks,
   formatting/lint configuration, `docs/`, and public documentation for current

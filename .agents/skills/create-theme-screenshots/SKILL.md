@@ -20,7 +20,9 @@ them.
    themes itself, so the palette and theme sources need no reading.
 2. Inspect the destination directory. The script creates or replaces only
    `<scheme>-dark.webp` and `<scheme>-light.webp` there. It leaves any earlier
-   PNG screenshots in place.
+   PNG screenshots in place. The README gallery is served from
+   `https://rhau.se/<scheme>-<background>.webp`, so capturing does not update
+   it. Ask for the destination when none is given.
 3. Record `git status --short --branch`. Capturing authorizes only the
    requested WebP outputs. Updating `README.md`, uploading images, committing,
    or pushing each needs a separate request.
@@ -56,7 +58,8 @@ The script:
   keeps the palette colors exact; lossy WebP would shift them;
 - fails unless each WebP is 8-bit RGBA sRGB, is a simple-format lossless file
   (a single `VP8L` chunk, so no ICC profile or metadata), keeps the original
-  alpha pixel-for-pixel, and matches the other background's dimensions.
+  alpha pixel-for-pixel. When both backgrounds are captured, their dimensions
+  must also match.
 
 Screen capture needs macOS Screen Recording permission for the terminal that
 runs the script. Run it outside any command sandbox: inside one,
@@ -70,7 +73,10 @@ in place until a new one passes all checks.
 ## Review the result
 
 The script checks the file format. You still need to check what the images
-show. View the dark and light WebPs side by side and confirm:
+show. View the dark and light WebPs side by side and confirm the points below.
+After capturing only one background, view it beside its counterpart from the
+destination or the published image, and compare their sizes with
+`magick identify`.
 
 - the window title reads `<Display Name> · Neovim` and the statusline shows
   `<DISPLAY NAME> · DARK` or `· LIGHT` with `23:9`;
