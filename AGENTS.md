@@ -55,9 +55,7 @@ appearances, or commands change.
   evidence.
 - Never hand-edit generated `contrib/**` theme files. Change palette,
   typography, role, or generator sources, then regenerate.
-- Project agent skills live in `.agents/skills/` and serve Codex and Claude
-  Code. `.claude/skills/<name>` is a symlink to the same directory, so keep
-  skill text agent-neutral and add a link for each new skill.
+- Project agent skills live in `.claude/skills/`.
 
 ## Validation
 

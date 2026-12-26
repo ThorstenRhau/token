@@ -32,7 +32,7 @@ them.
 Run the bundled script from the repository root, once per appearance:
 
 ```bash
-.agents/skills/create-theme-screenshots/scripts/capture.sh \
+.claude/skills/create-theme-screenshots/scripts/capture.sh \
   <scheme> <destination> [dark|light]...
 ```
 

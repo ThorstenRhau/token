@@ -40,7 +40,7 @@ authority.
    read-only targets only to isolate failures. Run `make benchmark` only when
    the request includes performance or the audit finds a performance-sensitive
    regression.
-4. Run `.agents/skills/colorscheme-review/scripts/validate_contrib.sh`. It
+4. Run `.claude/skills/colorscheme-review/scripts/validate_contrib.sh`. It
    checks every tracked `contrib/**` file with a native parser, the schema the
    file declares, or the application that consumes it, in an environment that
    ignores the caller's configuration. It prints each failure, the passed checks
